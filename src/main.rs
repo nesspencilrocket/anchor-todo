@@ -44,9 +44,18 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if message == WM_DESTROY {
-        PostQuitMessage(0);
-        return LRESULT(0);
+    match message {
+        WM_DESTROY => {
+            PostQuitMessage(0);
+            return LRESULT(0);
+        }
+        WM_SETTINGCHANGE | WM_DISPLAYCHANGE | WM_EXITSIZEMOVE => {
+            let _ = anchor_window(window);
+        }
+        WM_SIZE if wparam.0 == SIZE_RESTORED as usize => {
+            let _ = anchor_window(window);
+        }
+        _ => {}
     }
     DefWindowProcW(window, message, wparam, lparam)
 }
