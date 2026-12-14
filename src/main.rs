@@ -4,12 +4,39 @@ use std::process::ExitCode;
 use windows::{
     core::{w, Error, HSTRING, Result},
     Win32::{
-        Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM},
+        Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Gdi::{GetSysColorBrush, COLOR_WINDOW},
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::*,
     },
 };
+
+unsafe fn anchor_window(window: HWND) -> Result<()> {
+    if IsIconic(window).as_bool() || IsZoomed(window).as_bool() {
+        return Ok(());
+    }
+    let mut area = RECT::default();
+    SystemParametersInfoW(
+        SPI_GETWORKAREA,
+        0,
+        Some((&mut area as *mut RECT).cast()),
+        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+    )?;
+    let mut bounds = RECT::default();
+    GetWindowRect(window, &mut bounds)?;
+    let width = bounds.right - bounds.left;
+    let height = bounds.bottom - bounds.top;
+    let margin = 16;
+    SetWindowPos(
+        window,
+        None,
+        (area.right - width - margin).max(area.left),
+        (area.bottom - height - margin).max(area.top),
+        0,
+        0,
+        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+    )
+}
 
 unsafe extern "system" fn window_proc(
     window: HWND,
@@ -53,6 +80,10 @@ unsafe fn run() -> Result<()> {
         instance,
         None,
     )?;
+    if let Err(error) = anchor_window(window) {
+        let _ = DestroyWindow(window);
+        return Err(error);
+    }
     let _ = ShowWindow(window, SW_SHOWNORMAL);
 
     let mut message = MSG::default();
