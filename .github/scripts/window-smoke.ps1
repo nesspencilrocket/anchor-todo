@@ -20,7 +20,9 @@ public static class AnchorWindowApi
     public static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool PostMessageW(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+    public static extern IntPtr SendMessageTimeoutW(
+        IntPtr window, uint message, IntPtr wparam, IntPtr lparam,
+        uint flags, uint timeout, out UIntPtr result);
 }
 '@
 
@@ -64,7 +66,11 @@ foreach ($cycle in 1..2) {
             if (![AnchorWindowApi]::SetWindowPos($window, [IntPtr]::Zero, 0, 0, 0, 0, 0x15)) {
                 throw 'Could not move the test window.'
             }
-            if (![AnchorWindowApi]::PostMessageW($window, $message, [IntPtr]::Zero, [IntPtr]::Zero)) {
+            $reply = [UIntPtr]::Zero
+            $sent = [AnchorWindowApi]::SendMessageTimeoutW(
+                $window, $message, [IntPtr]::Zero, [IntPtr]::Zero, 2, 2000, [ref] $reply
+            )
+            if ($sent -eq [IntPtr]::Zero) {
                 throw 'Could not notify the test window.'
             }
             Wait-WindowAnchor $window
