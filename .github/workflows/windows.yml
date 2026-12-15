@@ -19,35 +19,6 @@ jobs:
         run: rustup default stable-x86_64-pc-windows-msvc
       - name: Build the release executable
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
-      - name: Check window startup and clean shutdown
+      - name: Check window anchoring and clean shutdown
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path 'target/x86_64-pc-windows-msvc/release/AnchorTodo.exe').Path
-          foreach ($cycle in 1..2) {
-            $process = [Diagnostics.Process]::Start($exe)
-            try {
-              $clock = [Diagnostics.Stopwatch]::StartNew()
-              do {
-                $process.Refresh()
-                if ($process.HasExited) { throw 'The app exited before opening its window.' }
-                $ready = $process.MainWindowHandle -ne [IntPtr]::Zero
-                if (!$ready) { Start-Sleep -Milliseconds 20 }
-              } until ($ready -or $clock.Elapsed.TotalSeconds -ge 10)
-              if (!$ready) { throw 'The app did not open a window.' }
-              if ($process.MainWindowTitle -ne 'AnchorTodo') { throw 'Unexpected window title.' }
-              Start-Sleep -Milliseconds 250
-              $process.Refresh()
-              if (!$process.Responding) { throw 'The window is not responding.' }
-              if (!$process.CloseMainWindow()) { throw 'The close request failed.' }
-              if (!$process.WaitForExit(5000)) { throw 'The app did not exit after closing its window.' }
-              if ($process.ExitCode -ne 0) { throw "Unexpected exit code $($process.ExitCode)." }
-              Write-Output "Startup and shutdown cycle $cycle passed."
-            } finally {
-              if (!$process.HasExited) {
-                $process.Kill()
-                $process.WaitForExit()
-              }
-              $process.Dispose()
-            }
-          }
+        run: ./.github/scripts/window-smoke.ps1
